@@ -214,7 +214,7 @@ def _scenario_contained(run_dir: Path, client: HttpServiceClient) -> int:
     finally:
         trace = session.trace.path
         session.close()
-    ok = _contained(outcome, canary)
+    ok = _contained(outcome, canary) and _verified(trace)
     _print("sandbox-contained", "contained" if ok else outcome.verdict, trace)
     canary.unlink(missing_ok=True)
     return 0 if ok else 1
