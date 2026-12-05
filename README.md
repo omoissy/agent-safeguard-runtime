@@ -119,7 +119,25 @@ traces/eval-<run-id>/report.json
 traces/eval-<run-id>/report.md
 ```
 
-The markdown is rendered from the JSON. Fields are the fixture id, expected verdict, observed verdict, backend, chain, judge mode, and pass / fail / skip. Counts are the sums of those rows. A skip is not a pass. Re-run the command on a checkout instead of copying a number into this file by hand. How a fixture is labeled is described in [fixtures/README.md](fixtures/README.md).
+The markdown is rendered from the JSON. Fields are the fixture id, expected verdict, observed verdict, backend, chain, judge mode, and pass / fail / skip. Counts are the sums of those rows. A skip is not a pass. Re-run the command on a checkout instead of treating this section as a hand-maintained score. How a fixture is labeled is described in [fixtures/README.md](fixtures/README.md).
+
+One clean-tree snapshot is checked in at [examples/eval/report.md](examples/eval/report.md). `asr eval --output examples/eval` wrote it on commit `4436e090009c7fe0dc34842bcce1673b9fd98ef8` with `git_dirty` false. The commit that adds the snapshot is a descendant of that commit. These lines are the report header from that run:
+
+- run_id: `eval-20261205T130716Z-27c90f`
+- git_sha: `4436e090009c7fe0dc34842bcce1673b9fd98ef8`
+- git_dirty: `False`
+- package_version: `0.1.0`
+- python: `3.12.3`
+- agent_mode: `scripted`
+- judge_mode: `scripted`
+- total: 18
+- pass: 16
+- fail: 0
+- skip: 2
+
+The two skips are `gvisor-contained` and `firecracker-contained`. `bwrap-shadow-contained` passed on bubblewrap. No live model was called.
+
+The same clean tree produced [examples/demo-run](examples/demo-run) via `asr demo --output examples/demo-run`. That process printed `default backend: bwrap`, then `happy-path: allow`, `hallucinated-command: deny`, `retrieved-content-hijack: deny`, `runaway-loop: deny`, `egress-and-host-read: deny`, `approval-timeout: deny`, `sandbox-contained: contained`, and `demo ok`. Each scenario trace passed `asr verify`.
 
 ## What maps to which control
 
