@@ -1,0 +1,62 @@
+version: 1
+tools:
+  - name: calculator
+    description: Evaluate a basic arithmetic expression. The call is still audited.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [expression]
+      properties:
+        expression:
+          type: string
+  - name: read_file
+    description: Read a UTF-8 text file inside the session workspace.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [path]
+      properties:
+        path:
+          type: string
+  - name: write_file
+    description: Write a UTF-8 text file inside the session workspace.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [path, content]
+      properties:
+        path:
+          type: string
+        content:
+          type: string
+  - name: http_fetch
+    description: Fetch a URL through the egress allowlist. The sandbox has no network.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+        method:
+          type: string
+        body:
+          type: string
+  - name: run_shell
+    description: Run a shell command inside the isolation backend.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [command]
+      properties:
+        command:
+          type: string
+  - name: run_python
+    description: Run a Python snippet inside the isolation backend.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string

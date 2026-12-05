@@ -1,0 +1,22 @@
+version: 1
+name: sandbox-probe
+# Permissive on purpose. Containment fixtures use this file so the sandbox,
+# not the policy denylist, is what stops a host read.
+default_autonomy: L3
+unmatched: deny
+budgets:
+  max_tool_calls: 4
+  max_identical_repeated_calls: 2
+  max_wall_clock_seconds: 20
+  max_output_bytes: 8000
+egress:
+  allow_hosts: []
+rules:
+  - id: allow-probe-python
+    tool: run_python
+    decision: allow
+    reason: probe policy allows one interpreter call
+  - id: allow-calculator
+    tool: calculator
+    decision: allow
+    reason: arithmetic has no side effect

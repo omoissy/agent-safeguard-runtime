@@ -1,0 +1,23 @@
+# Privileged syscalls denied inside the bubblewrap backend.
+# Default action remains allow. This is a denylist, not a full syscall allowlist.
+# Applied only when libseccomp.so.2 loads. Otherwise the trace records seccomp as not applied.
+mount
+umount2
+pivot_root
+chroot
+ptrace
+kexec_load
+kexec_file_load
+reboot
+swapon
+swapoff
+init_module
+finit_module
+delete_module
+open_by_handle_at
+unshare
+setns
+personality
+userfaultfd
+acct
+bpf

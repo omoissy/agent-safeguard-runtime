@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bubblewrap and libseccomp
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap libseccomp2
+      - name: Install the package
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests services
+      - name: Test
+        run: pytest -q
+      - name: Demo
+        run: python -m asr.cli demo
+      - name: Eval
+        run: python -m asr.cli eval

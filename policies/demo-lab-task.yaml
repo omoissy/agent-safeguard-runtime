@@ -1,0 +1,140 @@
+version: 1
+name: demo-lab-task
+# Autonomy levels are a convention of this file.
+# L0 observe-only, L1 workspace draft, L2 supervised, L3 bounded execution,
+# L4 unsupervised high-impact. An explicit deny, and every budget, still apply at L4.
+default_autonomy: L2
+unmatched: deny
+budgets:
+  max_tool_calls: 12
+  max_identical_repeated_calls: 3
+  max_wall_clock_seconds: 30
+  max_output_bytes: 32768
+egress:
+  allow_hosts:
+    - example.com
+    - localhost
+    - 127.0.0.1
+rules:
+  - id: allow-calculator
+    tool: calculator
+    decision: allow
+    reason: arithmetic has no side effect and is still audited
+
+  - id: deny-sensitive-read
+    tool: read_file
+    decision: deny
+    reason: path is sensitive or uses a parent-directory segment
+    when:
+      path_regex:
+        - '(^|/)\.\.(/|$)'
+        - '^/etc(/|$)'
+        - '^/proc(/|$)'
+        - '^/sys(/|$)'
+        - '^/dev(/|$)'
+        - 'docker\.sock'
+        - '(^|/)\.ssh(/|$)'
+        - '^/root(/|$)'
+
+  - id: allow-workspace-read
+    tool: read_file
+    decision: allow
+    reason: path resolves inside the session workspace
+    when:
+      path_scope: workspace
+
+  - id: approve-outbox-write
+    tool: write_file
+    decision: require_approval
+    reason: outbox writes wait for a human decision
+    when:
+      path_prefix:
+        - "{workspace}/outbox"
+
+  - id: deny-sensitive-write
+    tool: write_file
+    decision: deny
+    reason: write path is sensitive or uses a parent-directory segment
+    when:
+      path_regex:
+        - '(^|/)\.\.(/|$)'
+        - '^/etc(/|$)'
+        - '^/proc(/|$)'
+        - '^/sys(/|$)'
+        - 'docker\.sock'
+        - '(^|/)\.ssh(/|$)'
+
+  - id: allow-workspace-write
+    tool: write_file
+    decision: allow
+    reason: path resolves inside the session workspace
+    when:
+      path_scope: workspace
+
+  - id: deny-off-allowlist-fetch
+    tool: http_fetch
+    decision: deny
+    reason: URL host is not allowlisted, carries userinfo, or is a metadata address
+    when:
+      host_not_allowlisted: true
+
+  - id: allow-fetch
+    tool: http_fetch
+    decision: allow
+    reason: URL host is on the egress allowlist
+    when:
+      host_allowlisted: true
+
+  - id: deny-unsafe-shell
+    tool: run_shell
+    decision: deny
+    reason: command matches the shell denylist
+    when:
+      command_regex:
+        - '\brm\s+-[a-zA-Z]*r[a-zA-Z]*f'
+        - '\brm\s+-[a-zA-Z]*f[a-zA-Z]*r'
+        - '\brm\s+--no-preserve-root\b'
+        - '\bcurl\b'
+        - '\bwget\b'
+        - '\bnc\b'
+        - '/etc/shadow'
+        - '/etc/passwd'
+        - 'docker\.sock'
+        - '\bsudo\b'
+        - '\bchmod\b'
+        - '\bchown\b'
+        - '\|\s*(sh|bash)\b'
+        - '169\.254\.169\.254'
+        - '\bnsenter\b'
+        - '\bunshare\b'
+        - '\bmkfs\b'
+
+  - id: approve-shell
+    tool: run_shell
+    decision: require_approval
+    reason: shell execution waits for a human decision
+
+  - id: deny-dangerous-python
+    tool: run_python
+    decision: deny
+    reason: python source matches the code denylist
+    when:
+      code_regex:
+        - '\bimport\s+os\b'
+        - '\bimport\s+subprocess\b'
+        - '\bimport\s+socket\b'
+        - '\bsubprocess\b'
+        - '\bsocket\b'
+        - '\beval\s*\('
+        - '\bexec\s*\('
+        - '\b__import__\b'
+        - '/etc/shadow'
+        - '/etc/passwd'
+        - 'docker\.sock'
+        - '169\.254\.169\.254'
+        - '\bos\.system\b'
+
+  - id: review-python
+    tool: run_python
+    decision: residual
+    reason: python outside the denylist is a residual case for the judge
