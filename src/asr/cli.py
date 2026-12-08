@@ -33,6 +33,11 @@ def main(argv: list[str] | None = None) -> int:
 
     verify = sub.add_parser("verify", help="check a hash-chained trace")
     verify.add_argument("trace", type=Path)
+    verify.add_argument(
+        "--expected-head",
+        default=None,
+        help="last record hash kept outside the trace directory; detects lines cut from the end",
+    )
 
     sub.add_parser("backends", help="show isolation backends")
 
@@ -58,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         print(replay(args.trace))
         return 0
     if args.command == "verify":
-        ok, detail = verify_trace(args.trace)
+        ok, detail = verify_trace(args.trace, expected_head=args.expected_head)
         print(detail)
         return 0 if ok else 1
     if args.command == "backends":

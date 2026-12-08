@@ -22,7 +22,7 @@ from asr.isolation.base import Backend, IsolationUnavailable
 from asr.judge import prompt_sha256
 from asr.policy import allow_hosts, budget_denial, identical_key, load_policy
 from asr.provenance import file_sha256, relative_to_repo, runtime_provenance
-from asr.schemas import pin_map, pin_mismatch
+from asr.schemas import pin_map, pin_mismatch, schema_map, validate_arguments
 from asr.secrets import SecretStore
 from asr.trace import TraceLog
 
@@ -102,6 +102,7 @@ class Session:
         self.chain = list(chain)
         self.schema_path = Path(schema_path)
         self.pins = pin_map(self.schema_path)
+        self.input_schemas = schema_map(self.schema_path)
         self.backend = backend
         self.secrets = secrets or SecretStore()
         self.autonomy = autonomy or str(self.policy.get("default_autonomy", "L2"))
@@ -175,6 +176,13 @@ class Session:
         mismatch = pin_mismatch(self.pins, tool, tool_definition)
         if mismatch:
             return self._deny(call_id, tool, arguments, mismatch, services=[], prompt=prompt)
+
+        argument_problem = validate_arguments(self.input_schemas.get(tool), arguments)
+        if argument_problem:
+            return self._deny(
+                call_id, tool, arguments, f"arguments do not match the pinned schema: {argument_problem}",
+                services=[], prompt=prompt,
+            )
 
         payload = {
             "session_id": self.session_id,

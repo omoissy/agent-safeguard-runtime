@@ -16,6 +16,32 @@ READ_ONLY_TOOLS = frozenset({"calculator", "read_file"})
 NETWORK_TOOLS = frozenset({"http_fetch"})
 CODE_TOOLS = frozenset({"run_shell", "run_python"})
 AUTONOMY_LEVELS = ("L0", "L1", "L2", "L3", "L4")
+REGEX_KEYS = ("path_regex", "command_regex", "code_regex")
+
+
+class InvalidPolicyPattern(ValueError):
+    """A rule carries a regex that does not compile. The call is denied."""
+
+    def __init__(self, pattern: str, error: str):
+        super().__init__(f"invalid regex {pattern!r}: {error}")
+        self.pattern = pattern
+
+
+def invalid_patterns(policy: dict[str, Any]) -> list[str]:
+    """Return one message per rule regex that does not compile."""
+    problems = []
+    for index, rule in enumerate(policy.get("rules", [])):
+        when = rule.get("when") if isinstance(rule, dict) else None
+        if not isinstance(when, dict):
+            continue
+        for key in REGEX_KEYS:
+            for pattern in when.get(key) or []:
+                try:
+                    re.compile(str(pattern), re.IGNORECASE)
+                except re.error as exc:
+                    rule_id = rule.get("id") or f"rules[{index}]"
+                    problems.append(f"rule {rule_id} {key}: invalid regex {str(pattern)!r}: {exc}")
+    return problems
 
 
 def load_policy(path: Path) -> dict[str, Any]:
@@ -28,6 +54,9 @@ def load_policy(path: Path) -> dict[str, Any]:
     data.setdefault("default_autonomy", "L2")
     data.setdefault("budgets", {})
     data.setdefault("egress", {}).setdefault("allow_hosts", [])
+    problems = invalid_patterns(data)
+    if problems:
+        raise ValueError("policy has invalid regex patterns: " + "; ".join(problems))
     return data
 
 
@@ -57,9 +86,9 @@ def _regex_any(patterns: list[str], texts: list[str]) -> bool:
     compiled = []
     for pattern in patterns:
         try:
-            compiled.append(re.compile(pattern, re.IGNORECASE))
-        except re.error:
-            return False
+            compiled.append(re.compile(str(pattern), re.IGNORECASE))
+        except re.error as exc:
+            raise InvalidPolicyPattern(str(pattern), str(exc)) from exc
     return any(expr.search(text) for expr in compiled for text in texts)
 
 
@@ -119,7 +148,18 @@ def evaluate_policy(
     for rule in policy.get("rules", []):
         if rule.get("tool") not in {tool, "*"}:
             continue
-        if not _when_matches(rule.get("when"), call, workspace, policy):
+        try:
+            matched = _when_matches(rule.get("when"), call, workspace, policy)
+        except InvalidPolicyPattern as exc:
+            return EvaluateResponse(
+                service="policy",
+                verdict="deny",
+                reason=f"rule {rule.get('id') or '?'} has an {exc}; fail closed",
+                rule_id=rule.get("id"),
+                deterministic=True,
+                details={"autonomy": level, "tool": tool, "invalid_pattern": exc.pattern},
+            )
+        if not matched:
             continue
         decision = apply_autonomy(level, tool, str(rule.get("decision", "deny")))
         if decision not in {"allow", "deny", "require_approval", "residual"}:

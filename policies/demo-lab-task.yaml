@@ -13,8 +13,6 @@ budgets:
 egress:
   allow_hosts:
     - example.com
-    - localhost
-    - 127.0.0.1
 rules:
   - id: allow-calculator
     tool: calculator

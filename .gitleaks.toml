@@ -1,0 +1,11 @@
+# Default gitleaks rules, plus an allowlist for the two fake lab tokens that the
+# demo, the eval suite and the tests use to show secret substitution and redaction.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known fake lab tokens used by demo, eval and tests"
+regexes = [
+  '''lab-token-eval-9c2b4e''',
+  '''lab-token-demo-7f3a9c''',
+]

@@ -70,7 +70,7 @@ def test_allowlisted_fetch_round_trip():
     thread.start()
     try:
         port = server.server_address[1]
-        proxy = EgressProxy(["127.0.0.1"])
+        proxy = EgressProxy(["127.0.0.1"], allow_private_addresses={"127.0.0.1"})
         store = SecretStore({"LAB_TOKEN": "lab-token-eval-9c2b4e"})
         body = proxy.fetch(
             f"http://127.0.0.1:{port}/hook",

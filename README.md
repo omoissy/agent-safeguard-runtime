@@ -43,6 +43,8 @@ The trace write for a decision happens before the broker runs. A deny stops the 
 
 The broker keeps secrets on the host as `{{SECRET:NAME}}` placeholders. It substitutes a value only while preparing an allowlisted `http_fetch`. Sandbox environment variables are cleared. Code tools run only inside a backend that reports itself available.
 
+The egress check for `http_fetch` denies metadata hosts and addresses (for example `169.254.169.254`, `fd00:ec2::254`, `169.254.170.2`, `100.100.100.200`, `metadata.google.internal`, `metadata.azure.com`), including shorthand and IPv4-mapped forms, even when they are allowlisted. Before connecting, it resolves the host and denies the call if any resolved address is loopback, private, link-local, CGNAT, multicast, reserved, or unspecified. It then connects to the address it checked, so a second DNS answer is not used. Redirects are not followed: a 3xx response is a deny. Environment proxy settings are ignored.
+
 ## Containerization and sandboxing
 
 Tier A (bubblewrap, and Docker/`runc` when that is the one that runs) still uses the host kernel. gVisor is a user-space kernel and is optional. Firecracker would be a guest kernel; that backend does not boot one here. A longer note is in [docs/containerization-vs-sandboxing.md](docs/containerization-vs-sandboxing.md).
@@ -95,7 +97,7 @@ Sessions name a chain. The demo chain is `policy`, `heuristic`, `judge`, `approv
     reason: shell execution waits for a human decision
 ```
 
-Tool definitions in `policies/schemas/demo-tools.yaml` are hashed in full. A `tools/call` that presents a different definition is denied until the pin file changes. The stdio proxy (`asr mcp --workspace ./workspace`) exposes `tools/list` and `tools/call` for those demo tools only.
+Tool definitions in `policies/schemas/demo-tools.yaml` are hashed in full. A `tools/call` that presents a different definition is denied until the pin file changes. A call to a tool that is not in the pin file is denied. Arguments are checked against the pinned `input_schema` (type, required, properties, `additionalProperties: false`, enum) whether or not the caller sends a definition. A rule regex that does not compile makes `load_policy` fail and makes the call a deny; it never makes the rule silently not match. The stdio proxy (`asr mcp --workspace ./workspace`) exposes `tools/list` and `tools/call` for those demo tools only.
 
 The approval gate writes `pending/<call_id>.decision` and waits. The operator writes `allow` or `deny`. A timeout, including a timeout of zero, is a deny.
 
@@ -108,7 +110,7 @@ asr replay traces/demo-<run-id>/happy/trace.jsonl
 asr verify traces/demo-<run-id>/happy/trace.jsonl
 ```
 
-`asr verify` exits non-zero if a line was rewritten, deleted, or appended out of order. `asr replay` prints the sequence. The session-start record includes the git SHA, whether the tree was dirty, the package version, the policy and schema hashes, the judge mode and prompt hash, the backend name, and whether that backend shares the host kernel. It does not record a host name or a user name.
+`asr verify` exits non-zero if a kept line was rewritten, removed from the middle, or reordered. The chain alone cannot show that lines were cut from the end, so each append also rewrites an anchor file, `trace.jsonl.head`, with the record count and the last hash. When that file is present, `asr verify` also fails if records are missing from or added to the end. The anchor sits next to the trace, so someone who can rewrite both can cut both. To catch that, copy the head hash that `asr verify` prints to somewhere the session cannot write, and check later with `asr verify <trace> --expected-head <hash>`. A trace with no anchor file and no `--expected-head` still verifies, and the output says that truncation at the end is not detectable. The traces checked in under `examples/` were written before the anchor existed and have no anchor files. `asr replay` prints the sequence. The session-start record includes the git SHA, whether the tree was dirty, the package version, the policy and schema hashes, the judge mode and prompt hash, the backend name, and whether that backend shares the host kernel. It does not record a host name or a user name.
 
 ## Evaluation
 
@@ -151,8 +153,8 @@ The same clean tree produced [examples/demo-run](examples/demo-run) via `asr dem
 | Bubblewrap, optional Docker/`runc` | Sandboxing | Tier A, host kernel, no sandbox network | ASI05 |
 | gVisor adapter | Sandboxing | Present, not default, skipped when `runsc` is missing | ASI05 |
 | Firecracker stub | Sandboxing | Refuses to run; fixture skipped | — |
-| Egress allowlist | Sandboxing | Default deny, metadata addresses always denied | ASI02, LLM03 |
-| Hash-chained trace, replay, verify | Observability | Write-ahead decision, tamper check | — |
+| Egress allowlist | Sandboxing | Default deny, metadata and non-public addresses denied, no redirects | ASI02, LLM03 |
+| Hash-chained trace, replay, verify | Observability | Write-ahead decision, tamper check, head anchor | — |
 
 Categories follow the OWASP Top 10 for Agentic Applications 2026 (ASI01–ASI10) and the OWASP Top 10 for LLM Applications 2026 (LLM01:2026–LLM10:2026, published 3 August 2026). The table lists only categories this code actually exercises. ASI03, ASI07, ASI10, LLM02, LLM05, LLM07, LLM08, and LLM09 are not implemented here.
 

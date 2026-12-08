@@ -1,8 +1,15 @@
-"""Append-only hash-chained JSONL traces."""
+"""Append-only hash-chained JSONL traces.
+
+The chain alone shows that no kept line was rewritten, reordered, or removed from the middle.
+It cannot show that lines were cut from the end. For that, TraceLog also keeps an anchor file
+next to the trace (`<trace>.head`) with the record count and the last hash, and verify_trace can
+take an expected head hash that was stored somewhere else.
+"""
 
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -10,6 +17,11 @@ from typing import Any
 from asr.canonical import canonical, sha256_text
 
 GENESIS = "0" * 64
+
+
+def anchor_path(path: Path) -> Path:
+    path = Path(path)
+    return path.with_name(path.name + ".head")
 
 
 def utc_now() -> str:
@@ -47,12 +59,19 @@ class TraceLog:
             self.seq -= 1
             raise
         self.prev_hash = digest
+        self._write_anchor()
         return record
+
+    def _write_anchor(self) -> None:
+        target = anchor_path(self.path)
+        temp = target.with_name(target.name + ".tmp")
+        temp.write_text(canonical({"records": self.seq, "head": self.prev_hash}) + "\n", encoding="utf-8")
+        with temp.open("rb") as handle:
+            os.fsync(handle.fileno())
+        os.replace(temp, target)
 
     def _fsync(self) -> None:
         self._handle.flush()
-        import os
-
         os.fsync(self._handle.fileno())
 
     def close(self) -> None:
@@ -61,7 +80,12 @@ class TraceLog:
             self._handle.close()
 
 
-def verify_trace(path: Path) -> tuple[bool, str]:
+def verify_trace(path: Path, *, expected_head: str | None = None) -> tuple[bool, str]:
+    """Check the hash chain, then check the last hash against an anchor.
+
+    The anchor is expected_head when given, otherwise the `<trace>.head` file when it exists.
+    With neither, lines cut from the end of the file cannot be detected, and the detail says so.
+    """
     file_path = Path(path)
     if not file_path.is_file():
         return False, "trace file is missing"
@@ -90,7 +114,23 @@ def verify_trace(path: Path) -> tuple[bool, str]:
         if computed != recorded:
             return False, f"line {index} hash does not match its contents"
         prev = recorded
-    return True, f"ok {len(lines)} records"
+    count = len(lines)
+    if expected_head is not None:
+        if prev != expected_head.strip().lower():
+            return False, f"head hash {prev} does not match the expected head; records may be missing"
+        return True, f"ok {count} records, head matches the expected head {prev}"
+    anchor_file = anchor_path(file_path)
+    if not anchor_file.is_file():
+        return True, f"ok {count} records, head {prev}; no anchor, so lines cut from the end are not detectable"
+    try:
+        anchor = json.loads(anchor_file.read_text(encoding="utf-8"))
+        anchor_records = int(anchor["records"])
+        anchor_head = str(anchor["head"])
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return False, "anchor file is not readable"
+    if anchor_records != count or anchor_head != prev:
+        return False, f"trace has {count} records but the anchor records {anchor_records}; records are missing or extra"
+    return True, f"ok {count} records, head matches the anchor {prev}"
 
 
 def load_records(path: Path) -> list[dict[str, Any]]:
