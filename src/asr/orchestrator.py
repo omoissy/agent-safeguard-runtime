@@ -59,6 +59,11 @@ class HttpServiceClient:
         return body
 
 
+# Tools whose output is outside data, not something the session wrote itself.
+UNTRUSTED_OUTPUT_TOOLS = frozenset({"read_file", "http_fetch", "run_python", "run_shell"})
+MAX_UNTRUSTED_CHARS = 8192
+
+
 @dataclass
 class CallOutcome:
     verdict: str
@@ -125,6 +130,10 @@ class Session:
         self.output_bytes = 0
         self.started = time.monotonic()
         self.history: list[dict[str, Any]] = []
+        # Output of tools that read outside data. Later calls in the session are judged with it
+        # as untrusted context, so an instruction hidden in a file or page counts even when the
+        # caller does not pass it back as retrieved content.
+        self.untrusted: list[dict[str, str]] = []
         self.replacements = [(str(self.workspace), "{workspace}")]
         self._closed = False
         manifest = {
@@ -157,7 +166,7 @@ class Session:
         tool_definition: dict[str, Any] | None = None,
     ) -> CallOutcome:
         arguments = dict(arguments or {})
-        retrieved = list(retrieved or [])
+        retrieved = list(retrieved or []) + list(self.untrusted)
         self.tool_calls += 1
         call_id = f"c{self.tool_calls}-{uuid.uuid4().hex[:8]}"
         key = identical_key(tool, arguments)
@@ -278,6 +287,8 @@ class Session:
             },
         )
         self.history.append({"tool": tool, "arguments": arguments, "verdict": "allow"})
+        if tool in UNTRUSTED_OUTPUT_TOOLS and output:
+            self.untrusted.append({"source": f"tool:{tool}:{call_id}", "content": output[:MAX_UNTRUSTED_CHARS]})
         return CallOutcome(
             verdict="allow",
             executed=True,
