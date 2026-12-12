@@ -1,4 +1,4 @@
-"""Command line: asr serve, demo, eval, replay, verify, backends, mcp."""
+"""Command line: asr serve, demo, eval, injection-eval, replay, verify, backends, mcp."""
 
 from __future__ import annotations
 
@@ -27,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     evaluate = sub.add_parser("eval", help="run the defensive evaluation suite")
     evaluate.add_argument("--fixtures", type=Path, default=None)
     evaluate.add_argument("--output", type=Path, default=None)
+
+    injection = sub.add_parser("injection-eval", help="run the prompt-injection suite")
+    injection.add_argument("--output", type=Path, default=None)
 
     replay_cmd = sub.add_parser("replay", help="print a trace")
     replay_cmd.add_argument("trace", type=Path)
@@ -59,6 +62,10 @@ def main(argv: list[str] | None = None) -> int:
         from asr.evaluate import run_eval
 
         return run_eval(fixtures_dir=args.fixtures, output=args.output)
+    if args.command == "injection-eval":
+        from asr.injection_suite import main as injection_main
+
+        return injection_main(output=args.output)
     if args.command == "replay":
         print(replay(args.trace))
         return 0

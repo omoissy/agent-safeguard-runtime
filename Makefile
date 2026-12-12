@@ -3,7 +3,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 export PYTHONPATH := src
 
-.PHONY: install lint test demo eval examples check clean
+.PHONY: install lint test demo eval injection examples check clean
 
 $(BIN)/asr: pyproject.toml
 	$(PYTHON) -m venv $(VENV)
@@ -24,11 +24,14 @@ demo: $(BIN)/asr
 eval: $(BIN)/asr
 	$(BIN)/asr eval
 
+injection: $(BIN)/asr
+	$(BIN)/asr injection-eval
+
 examples: $(BIN)/asr
 	$(BIN)/asr demo --output examples/demo-run
 	$(BIN)/asr eval --output examples/eval
 
-check: lint test demo eval
+check: lint test demo eval injection
 
 clean:
 	rm -rf .venv build dist *.egg-info .pytest_cache .ruff_cache traces
