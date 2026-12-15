@@ -179,7 +179,10 @@ def safe_calc(expression: str) -> str:
             raise ValueError("only numbers are allowed")
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             _check_power(node)
-    value = _evaluate(tree.body)
+    try:
+        value = _evaluate(tree.body)
+    except OverflowError as exc:
+        raise ValueError("result is too large") from exc
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)
