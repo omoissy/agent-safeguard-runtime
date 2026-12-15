@@ -80,7 +80,9 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
     def log_message(self, fmt: str, *args) -> None:
-        sys.stderr.write("%s\n" % (fmt % args))
+        # One line per request drowns the eval and demo output. Set ASR_SERVICE_LOG=1 to see them.
+        if os.environ.get("ASR_SERVICE_LOG") == "1":
+            sys.stderr.write("%s\n" % (fmt % args))
 
     def do_GET(self) -> None:
         if self.path != "/health":

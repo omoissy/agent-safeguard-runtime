@@ -1,4 +1,4 @@
-"""Command line: asr serve, demo, eval, injection-eval, replay, verify, backends, mcp."""
+"""Command line: asr serve, demo, eval, prove, injection-eval, replay, verify, backends, mcp."""
 
 from __future__ import annotations
 
@@ -34,6 +34,9 @@ def main(argv: list[str] | None = None) -> int:
         help="fail when a fixture that needs this backend is skipped (repeatable)",
     )
 
+    prove = sub.add_parser("prove", help="run demo and eval, compare to examples/eval, verify every trace")
+    prove.add_argument("--require-backend", action="append", default=[])
+
     injection = sub.add_parser("injection-eval", help="run the prompt-injection suite")
     injection.add_argument("--output", type=Path, default=None)
 
@@ -68,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         from asr.evaluate import run_eval
 
         return run_eval(fixtures_dir=args.fixtures, output=args.output, require_backends=tuple(args.require_backend))
+    if args.command == "prove":
+        from asr.prove import run_prove
+
+        return run_prove(require_backends=tuple(args.require_backend))
     if args.command == "injection-eval":
         from asr.injection_suite import main as injection_main
 
