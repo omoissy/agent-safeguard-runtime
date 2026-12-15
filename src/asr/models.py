@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from collections.abc import Collection
+from typing import Any, Literal, TypeGuard, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
 Verdict = Literal["allow", "deny", "require_approval", "residual", "skip"]
+VERDICTS: frozenset[str] = frozenset(get_args(Verdict))
+
+
+def is_verdict(value: object) -> TypeGuard[Verdict]:
+    return isinstance(value, str) and value in VERDICTS
+
+
+def to_verdict(value: object, *, allowed: Collection[Verdict] = tuple(get_args(Verdict))) -> Verdict:
+    """Return value as a Verdict when it is one of `allowed`, otherwise "deny" (fail closed)."""
+    if is_verdict(value) and value in allowed:
+        return value
+    return "deny"
 
 
 class ToolCall(BaseModel):

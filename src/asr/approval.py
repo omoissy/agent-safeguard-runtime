@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from asr.models import EvaluateResponse
+from asr.models import EvaluateResponse, to_verdict
 
 
 def evaluate_approval(
@@ -42,7 +42,7 @@ def evaluate_approval(
         if text in {"allow", "deny"}:
             return EvaluateResponse(
                 service="approval",
-                verdict=text,  # type: ignore[arg-type]
+                verdict=to_verdict(text, allowed=("allow", "deny")),
                 reason=f"operator wrote {text}",
                 deterministic=True,
                 details={"timeout_seconds": timeout_seconds},

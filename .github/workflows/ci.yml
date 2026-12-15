@@ -25,6 +25,8 @@ jobs:
           pip-audit --skip-editable
       - name: Lint
         run: ruff check src tests services
+      - name: Type check
+        run: mypy
       - name: Test
         run: pytest -q
       - name: Demo

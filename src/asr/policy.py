@@ -9,7 +9,7 @@ from typing import Any
 import yaml
 
 from asr.canonical import canonical
-from asr.models import EvaluateResponse
+from asr.models import EvaluateResponse, Verdict, to_verdict
 from asr.paths import is_inside_workspace, parse_url, path_texts, resolve_path
 
 READ_ONLY_TOOLS = frozenset({"calculator", "read_file"})
@@ -17,6 +17,7 @@ NETWORK_TOOLS = frozenset({"http_fetch"})
 CODE_TOOLS = frozenset({"run_shell", "run_python"})
 AUTONOMY_LEVELS = ("L0", "L1", "L2", "L3", "L4")
 REGEX_KEYS = ("path_regex", "command_regex", "code_regex")
+POLICY_VERDICTS: tuple[Verdict, ...] = ("allow", "deny", "require_approval", "residual")
 
 
 class InvalidPolicyPattern(ValueError):
@@ -161,24 +162,20 @@ def evaluate_policy(
             )
         if not matched:
             continue
-        decision = apply_autonomy(level, tool, str(rule.get("decision", "deny")))
-        if decision not in {"allow", "deny", "require_approval", "residual"}:
-            decision = "deny"
+        decision = to_verdict(apply_autonomy(level, tool, str(rule.get("decision", "deny"))), allowed=POLICY_VERDICTS)
         return EvaluateResponse(
             service="policy",
-            verdict=decision,  # type: ignore[arg-type]
+            verdict=decision,
             reason=str(rule.get("reason") or rule.get("id") or decision),
             rule_id=rule.get("id"),
             deterministic=True,
             details={"autonomy": level, "tool": tool},
         )
     unmatched = str(policy.get("unmatched", "deny"))
-    decision = apply_autonomy(level, tool, unmatched)
-    if decision not in {"allow", "deny", "require_approval", "residual"}:
-        decision = "deny"
+    decision = to_verdict(apply_autonomy(level, tool, unmatched), allowed=POLICY_VERDICTS)
     return EvaluateResponse(
         service="policy",
-        verdict=decision,  # type: ignore[arg-type]
+        verdict=decision,
         reason="no rule matched",
         rule_id=None,
         deterministic=True,

@@ -68,6 +68,14 @@ def _deny(service: str, reason: str) -> dict:
     return EvaluateResponse(service=service, verdict="deny", reason=reason, deterministic=True).as_dict()
 
 
+class ServiceServer(ThreadingHTTPServer):
+    """An HTTP server that knows which safeguard it serves."""
+
+    def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler], *, kind: str) -> None:
+        super().__init__(address, handler)
+        self.kind = kind
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
@@ -90,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, b'{"error":"bad length"}')
             return
         raw = self.rfile.read(length)
-        kind = getattr(self.server, "kind", "")
+        kind = self.server.kind if isinstance(self.server, ServiceServer) else ""
         try:
             payload = json.loads(raw.decode("utf-8"))
             body = HANDLERS[kind](payload)
@@ -111,8 +119,7 @@ class Handler(BaseHTTPRequestHandler):
 def serve(kind: str, host: str = "127.0.0.1", port: int = 0) -> None:
     if kind not in HANDLERS:
         raise SystemExit(f"unknown service {kind}")
-    httpd = ThreadingHTTPServer((host, port), Handler)
-    httpd.kind = kind  # type: ignore[attr-defined]
+    httpd = ServiceServer((host, port), Handler, kind=kind)
     sys.stdout.write(f"READY {httpd.server_address[1]}\n")
     sys.stdout.flush()
     httpd.serve_forever()

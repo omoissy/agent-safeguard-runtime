@@ -13,24 +13,27 @@ import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from asr.broker import Broker, BrokerError, PathJailError
 from asr.canonical import canonical, scrub
 from asr.egress_proxy import EgressDenied
 from asr.isolation.base import Backend, IsolationUnavailable
 from asr.judge import prompt_sha256
+from asr.models import VERDICTS
 from asr.policy import allow_hosts, budget_denial, identical_key, load_policy
 from asr.provenance import file_sha256, relative_to_repo, runtime_provenance
 from asr.schemas import pin_map, pin_mismatch, schema_map, validate_arguments
 from asr.secrets import SecretStore
 from asr.trace import TraceLog
 
-VALID = {"allow", "deny", "require_approval", "residual", "skip"}
-
 
 class ServiceError(Exception):
     pass
+
+
+class ServiceClient(Protocol):
+    def evaluate(self, service: str, payload: dict[str, Any]) -> dict[str, Any]: ...
 
 
 class HttpServiceClient:
@@ -54,7 +57,7 @@ class HttpServiceClient:
                 body = json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
             raise ServiceError(f"{service} unavailable: {exc}") from exc
-        if not isinstance(body, dict) or body.get("verdict") not in VALID:
+        if not isinstance(body, dict) or body.get("verdict") not in VERDICTS:
             raise ServiceError(f"{service} returned an unusable verdict")
         return body
 
@@ -84,7 +87,7 @@ class Session:
         policy_path: Path,
         workspace: Path,
         trace: TraceLog,
-        client: HttpServiceClient,
+        client: ServiceClient,
         chain: list[str],
         schema_path: Path,
         backend: Backend | None = None,
@@ -348,7 +351,7 @@ class Session:
                     "rule_id": None,
                     "deterministic": True,
                 }
-            if response.get("verdict") not in VALID:
+            if response.get("verdict") not in VERDICTS:
                 response = {
                     "service": name,
                     "verdict": "deny",

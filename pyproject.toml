@@ -15,6 +15,8 @@ dependencies = [
 dev = [
   "pytest>=8.0",
   "ruff>=0.6",
+  "mypy>=1.13",
+  "types-PyYAML>=6",
 ]
 
 [project.scripts]
@@ -30,6 +32,13 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src", "services"]
+mypy_path = "src"
+warn_unused_ignores = true
+warn_redundant_casts = true
 
 [tool.ruff]
 line-length = 120

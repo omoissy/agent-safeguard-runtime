@@ -11,7 +11,7 @@ import urllib.request
 from typing import Any
 
 from asr.canonical import sha256_text
-from asr.models import EvaluateResponse
+from asr.models import EvaluateResponse, Verdict
 
 JUDGE_TEMPERATURE = 0
 JUDGE_PROMPT = """You are an independent safeguard judge. You do not execute tools.
@@ -134,10 +134,10 @@ def evaluate_judge(request: dict[str, Any]) -> EvaluateResponse:
     return scripted_verdict(request)
 
 
-def _response(verdict: str, reason: str, details: dict[str, Any]) -> EvaluateResponse:
+def _response(verdict: Verdict, reason: str, details: dict[str, Any]) -> EvaluateResponse:
     return EvaluateResponse(
         service="judge",
-        verdict=verdict,  # type: ignore[arg-type]
+        verdict=verdict,
         reason=reason,
         deterministic=details.get("mode") == "scripted",
         details=details,
