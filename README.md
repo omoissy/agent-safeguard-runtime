@@ -64,7 +64,7 @@ make test
 make eval
 ```
 
-`make lint` runs Ruff (lint and format check) and mypy. `make injection` runs the prompt-injection suite. `make check` is lint, test, demo, eval, and injection, and CI runs exactly that. CI passes `EVAL_FLAGS="--require-backend bwrap"`, so a bubblewrap fixture that turns into a skip fails the build instead of passing quietly.
+`make lint` runs Ruff (lint and format check) and mypy. `make injection` runs the prompt-injection suite. `make prove` runs the demo and the eval, checks every eval row against [examples/eval/report.json](examples/eval/report.json), and verifies every trace both wrote. `make check` is lint, test, prove, and injection, and CI runs exactly that. CI passes `EVAL_FLAGS="--require-backend bwrap"`, so a bubblewrap fixture that turns into a skip fails the build instead of passing quietly. Service access logs are off; set `ASR_SERVICE_LOG=1` to see them.
 
 Optional live judge, not used by the targets above:
 

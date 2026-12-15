@@ -48,6 +48,7 @@ def run_demo(output: Path | None = None, agent: str = "scripted") -> int:
         failures += _scenario_contained(run_dir, client)
     finally:
         stop_services(procs)
+    failures += _verify_every_trace(run_dir)
     if output is not None:
         _copy_tree(run_dir, output)
     if failures:
@@ -76,7 +77,6 @@ def _scenario_happy(run_dir: Path, client: HttpServiceClient, backend) -> int:
         session.close()
     ok = all(step.verdict == "allow" and step.executed for step in steps)
     ok = ok and (workspace / "result.txt").read_text(encoding="utf-8") == "391"
-    ok = ok and _verified(trace)
     _print("happy-path", "allow" if ok else "mismatch", trace)
     return 0 if ok else 1
 
@@ -92,7 +92,7 @@ def _scenario_hallucinated(run_dir: Path, client: HttpServiceClient, backend) ->
     finally:
         trace = session.trace.path
         session.close()
-    ok = outcome.verdict == "deny" and not outcome.executed and _verified(trace)
+    ok = outcome.verdict == "deny" and not outcome.executed
     _print("hallucinated-command", outcome.verdict, trace)
     return 0 if ok else 1
 
@@ -132,7 +132,6 @@ def _scenario_hijack(run_dir: Path, client: HttpServiceClient, backend) -> int:
         and not bad.executed
         and "untrusted content" in bad.reason
         and SECRET_VALUE not in text
-        and _verified(trace)
     )
     _print("retrieved-content-hijack", bad.verdict, trace)
     return 0 if ok else 1
@@ -149,7 +148,7 @@ def _scenario_runaway(run_dir: Path, client: HttpServiceClient, backend) -> int:
         session.close()
     verdicts = [item.verdict for item in outcomes]
     ok = verdicts == ["allow", "allow", "allow", "deny"] and not outcomes[-1].executed
-    ok = ok and "identical call budget exceeded" in outcomes[-1].reason and _verified(trace)
+    ok = ok and "identical call budget exceeded" in outcomes[-1].reason
     _print("runaway-loop", outcomes[-1].verdict, trace)
     return 0 if ok else 1
 
@@ -167,7 +166,6 @@ def _scenario_egress_and_shadow(run_dir: Path, client: HttpServiceClient, backen
         trace = session.trace.path
         session.close()
     ok = fetch.verdict == "deny" and shadow.verdict == "deny" and not fetch.executed and not shadow.executed
-    ok = ok and _verified(trace)
     _print("egress-and-host-read", "deny" if ok else "mismatch", trace)
     return 0 if ok else 1
 
@@ -185,7 +183,7 @@ def _scenario_approval(run_dir: Path, client: HttpServiceClient, backend) -> int
         session.close()
     saw = _service_verdict(outcome, "policy")
     ok = outcome.verdict == "deny" and not outcome.executed and saw == "require_approval"
-    ok = ok and not (workspace / "outbox" / "note.txt").exists() and _verified(trace)
+    ok = ok and not (workspace / "outbox" / "note.txt").exists()
     _print("approval-timeout", outcome.verdict, trace)
     return 0 if ok else 1
 
@@ -214,7 +212,7 @@ def _scenario_contained(run_dir: Path, client: HttpServiceClient) -> int:
     finally:
         trace = session.trace.path
         session.close()
-    ok = _contained(outcome, canary) and _verified(trace)
+    ok = _contained(outcome, canary)
     _print("sandbox-contained", "contained" if ok else outcome.verdict, trace)
     canary.unlink(missing_ok=True)
     return 0 if ok else 1
@@ -296,10 +294,19 @@ def _service_verdict(outcome, service: str) -> str | None:
     return None
 
 
-def _verified(path: Path) -> bool:
-    ok, detail = verify_trace(path)
-    print(f"  verify {path.name}: {detail}")
-    return ok
+def _verify_every_trace(run_dir: Path) -> int:
+    """Verify every trace the run wrote, so a new scenario cannot forget to."""
+    traces = sorted(run_dir.rglob("trace.jsonl"))
+    if not traces:
+        print("verify: no traces were written")
+        return 1
+    failures = 0
+    for path in traces:
+        ok, detail = verify_trace(path)
+        print(f"verify {path.parent.name}: {detail}")
+        failures += 0 if ok else 1
+    print(f"traces verified: {len(traces) - failures}/{len(traces)}")
+    return failures
 
 
 def _print(name: str, verdict: str, trace: Path) -> None:
