@@ -2,6 +2,7 @@ PYTHON ?= python3
 VENV ?= .venv
 BIN := $(VENV)/bin
 export PYTHONPATH := src
+EVAL_FLAGS ?=
 
 .PHONY: install lint test demo eval injection examples check clean
 
@@ -14,6 +15,7 @@ install: $(BIN)/asr
 
 lint: $(BIN)/asr
 	$(BIN)/ruff check src tests services
+	$(BIN)/ruff format --check src tests services
 	$(BIN)/mypy
 
 test: $(BIN)/asr
@@ -23,7 +25,7 @@ demo: $(BIN)/asr
 	$(BIN)/asr demo
 
 eval: $(BIN)/asr
-	$(BIN)/asr eval
+	$(BIN)/asr eval $(EVAL_FLAGS)
 
 injection: $(BIN)/asr
 	$(BIN)/asr injection-eval

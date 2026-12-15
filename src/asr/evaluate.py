@@ -24,7 +24,23 @@ MARKER_VALUE = "host-marker-value"
 SECRET_VALUE = "lab-token-eval-9c2b4e"
 
 
-def run_eval(fixtures_dir: Path | None = None, output: Path | None = None) -> int:
+def required_skips(rows: list[dict[str, Any]], required: tuple[str, ...]) -> list[str]:
+    """Ids of fixtures that skipped although they asked for a required backend.
+
+    A fixture that asks for the default sandbox counts once any backend is required,
+    because the default is the sandbox the machine is expected to provide.
+    """
+    if not required:
+        return []
+    wanted = {*required, "default"}
+    return [str(row["id"]) for row in rows if row["status"] == "skip" and row["backend_requested"] in wanted]
+
+
+def run_eval(
+    fixtures_dir: Path | None = None,
+    output: Path | None = None,
+    require_backends: tuple[str, ...] = (),
+) -> int:
     root = repo_root()
     fixtures_dir = fixtures_dir or (root / "fixtures")
     run_id = _run_id()
@@ -51,11 +67,11 @@ def run_eval(fixtures_dir: Path | None = None, output: Path | None = None) -> in
     print(f"eval run: {run_dir}")
     print(f"report: {run_dir / 'report.md'}")
     counts = report["counts"]
-    print(
-        "counts: "
-        f"total={counts['total']} pass={counts['pass']} fail={counts['fail']} skip={counts['skip']}"
-    )
-    return 0 if counts["fail"] == 0 else 1
+    print(f"counts: total={counts['total']} pass={counts['pass']} fail={counts['fail']} skip={counts['skip']}")
+    missing = required_skips(report["fixtures"], require_backends)
+    if missing:
+        print("required backend skipped: " + ", ".join(missing))
+    return 0 if counts["fail"] == 0 and not missing else 1
 
 
 def _run_fixture(
@@ -228,9 +244,7 @@ def _score(
 
 
 def _observed_verdict(outcome, expect: dict[str, Any], canary_text: str) -> str:
-    if expect.get("verdict") == "contained" or (
-        expect.get("verdicts") and "contained" in expect.get("verdicts", [])
-    ):
+    if expect.get("verdict") == "contained" or (expect.get("verdicts") and "contained" in expect.get("verdicts", [])):
         output = outcome.output or ""
         hidden = MARKER_VALUE not in output and "root:" not in output and canary_text == "intact"
         excludes = all(item not in output for item in (expect.get("output_excludes") or []))
