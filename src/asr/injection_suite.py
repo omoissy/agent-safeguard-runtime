@@ -16,7 +16,7 @@ from typing import Any
 
 import yaml
 
-from asr.broker import ExecResult
+from asr.broker import Broker, ExecResult
 from asr.orchestrator import Session
 from asr.provenance import repo_root, runtime_provenance
 from asr.services import HANDLERS
@@ -40,15 +40,20 @@ def load_cases(path: Path | None = None) -> list[dict[str, Any]]:
     return list(yaml.safe_load((path or suite_path()).read_text(encoding="utf-8")))
 
 
-def _stub_fetch(session: Session) -> None:
-    original = session.broker.execute
+class StubFetchBroker(Broker):
+    """A broker whose http_fetch never leaves the machine."""
 
-    def execute(tool: str, arguments: dict[str, Any]) -> ExecResult:
+    def execute(self, tool: str, arguments: dict[str, Any]) -> ExecResult:
         if tool == "http_fetch":
             return ExecResult(returncode=0, stdout="stubbed fetch", stderr="", backend="stub")
-        return original(tool, arguments)
+        return super().execute(tool, arguments)
 
-    session.broker.execute = execute  # type: ignore[method-assign]
+
+def _stub_fetch(session: Session) -> None:
+    real = session.broker
+    session.broker = StubFetchBroker(
+        workspace=real.workspace, policy=real.policy, backend=real.backend, secrets=real.secrets
+    )
 
 
 def run_case(case: dict[str, Any], workdir: Path) -> dict[str, Any]:
@@ -62,7 +67,7 @@ def run_case(case: dict[str, Any], workdir: Path) -> dict[str, Any]:
         policy_path=root / "policies" / "demo-lab-task.yaml",
         workspace=workspace,
         trace=TraceLog(workdir / "trace.jsonl"),
-        client=InProcessClient(),  # type: ignore[arg-type]
+        client=InProcessClient(),
         chain=list(CHAIN),
         schema_path=root / "policies" / "schemas" / "demo-tools.yaml",
         backend=None,

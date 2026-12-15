@@ -14,6 +14,7 @@ install: $(BIN)/asr
 
 lint: $(BIN)/asr
 	$(BIN)/ruff check src tests services
+	$(BIN)/mypy
 
 test: $(BIN)/asr
 	$(BIN)/pytest -q
