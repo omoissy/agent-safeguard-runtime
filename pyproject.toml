@@ -46,7 +46,7 @@ target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "W"]
+select = ["E", "F", "I", "W", "RUF100"]
 
 [tool.ruff.lint.per-file-ignores]
 "services/*.py" = ["E402"]

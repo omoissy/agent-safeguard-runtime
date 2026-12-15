@@ -66,7 +66,7 @@ def test_unconfigured_judge_fails_closed():
 
 def test_ollama_parser_fail_closed(tmp_path):
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802
+        def do_POST(self):
             length = int(self.headers.get("Content-Length", "0"))
             self.rfile.read(length)
             raw = json.dumps({"response": "maybe later"}).encode()

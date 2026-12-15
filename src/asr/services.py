@@ -82,14 +82,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         sys.stderr.write("%s\n" % (fmt % args))
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path != "/health":
             self.send_error(404)
             return
         raw = b'{"ok":true}'
         self._send(200, raw)
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         if self.path != "/v1/evaluate":
             self.send_error(404)
             return

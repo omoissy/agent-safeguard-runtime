@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import operator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -126,6 +128,29 @@ def _check_power(node: ast.BinOp) -> None:
         raise ValueError("exponent is too large: nested powers are not allowed")
 
 
+_BINARY: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
+_UNARY: dict[type[ast.unaryop], Callable[[Any], Any]] = {ast.USub: operator.neg, ast.UAdd: operator.pos}
+
+
+def _evaluate(node: ast.expr) -> int | float:
+    """Evaluate an already checked arithmetic tree without eval()."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
+        return _BINARY[type(node.op)](_evaluate(node.left), _evaluate(node.right))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
+        return _UNARY[type(node.op)](_evaluate(node.operand))
+    raise ValueError("expression is not arithmetic")
+
+
 def safe_calc(expression: str) -> str:
     if len(expression) > 200:
         raise ValueError("expression is too long")
@@ -154,7 +179,7 @@ def safe_calc(expression: str) -> str:
             raise ValueError("only numbers are allowed")
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             _check_power(node)
-    value = eval(compile(tree, "<calculator>", "eval"), {"__builtins__": {}}, {})  # noqa: S307
+    value = _evaluate(tree.body)
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)
