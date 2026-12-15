@@ -192,8 +192,12 @@ class Session:
         argument_problem = validate_arguments(self.input_schemas.get(tool), arguments)
         if argument_problem:
             return self._deny(
-                call_id, tool, arguments, f"arguments do not match the pinned schema: {argument_problem}",
-                services=[], prompt=prompt,
+                call_id,
+                tool,
+                arguments,
+                f"arguments do not match the pinned schema: {argument_problem}",
+                services=[],
+                prompt=prompt,
             )
 
         payload = {

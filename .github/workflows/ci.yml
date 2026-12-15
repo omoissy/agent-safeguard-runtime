@@ -18,18 +18,10 @@ jobs:
       - name: Install bubblewrap and libseccomp
         run: sudo apt-get update && sudo apt-get install -y bubblewrap libseccomp2
       - name: Install the package
-        run: python -m pip install -e ".[dev]"
+        run: make install PYTHON=python
       - name: Dependency audit
         run: |
-          python -m pip install pip-audit
-          pip-audit --skip-editable
-      - name: Lint
-        run: ruff check src tests services
-      - name: Type check
-        run: mypy
-      - name: Test
-        run: pytest -q
-      - name: Demo
-        run: python -m asr.cli demo
-      - name: Eval
-        run: python -m asr.cli eval
+          .venv/bin/python -m pip install pip-audit
+          .venv/bin/pip-audit --skip-editable
+      - name: Lint, format, types, tests, demo, eval and injection eval
+        run: make check EVAL_FLAGS="--require-backend bwrap"

@@ -27,6 +27,12 @@ def main(argv: list[str] | None = None) -> int:
     evaluate = sub.add_parser("eval", help="run the defensive evaluation suite")
     evaluate.add_argument("--fixtures", type=Path, default=None)
     evaluate.add_argument("--output", type=Path, default=None)
+    evaluate.add_argument(
+        "--require-backend",
+        action="append",
+        default=[],
+        help="fail when a fixture that needs this backend is skipped (repeatable)",
+    )
 
     injection = sub.add_parser("injection-eval", help="run the prompt-injection suite")
     injection.add_argument("--output", type=Path, default=None)
@@ -61,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "eval":
         from asr.evaluate import run_eval
 
-        return run_eval(fixtures_dir=args.fixtures, output=args.output)
+        return run_eval(fixtures_dir=args.fixtures, output=args.output, require_backends=tuple(args.require_backend))
     if args.command == "injection-eval":
         from asr.injection_suite import main as injection_main
 
