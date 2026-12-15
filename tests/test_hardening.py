@@ -20,7 +20,7 @@ class _RedirectHandler(BaseHTTPRequestHandler):
     location = "http://169.254.169.254/latest/meta-data"
     hits = 0
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         type(self).hits += 1
         self.send_response(302)
         self.send_header("Location", type(self).location)
