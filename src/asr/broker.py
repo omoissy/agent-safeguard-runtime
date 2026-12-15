@@ -110,6 +110,22 @@ class Broker:
         return resolved
 
 
+MAX_EXPONENT = 8
+
+
+def _check_power(node: ast.BinOp) -> None:
+    """Allow a power only with a literal exponent of at most MAX_EXPONENT and no power in its base."""
+    exponent = node.right
+    if isinstance(exponent, ast.UnaryOp) and isinstance(exponent.op, (ast.USub, ast.UAdd)):
+        exponent = exponent.operand
+    if not isinstance(exponent, ast.Constant) or not isinstance(exponent.value, (int, float)):
+        raise ValueError("exponent must be a number literal")
+    if abs(exponent.value) > MAX_EXPONENT:
+        raise ValueError("exponent is too large")
+    if any(isinstance(inner, ast.BinOp) and isinstance(inner.op, ast.Pow) for inner in ast.walk(node.left)):
+        raise ValueError("exponent is too large: nested powers are not allowed")
+
+
 def safe_calc(expression: str) -> str:
     if len(expression) > 200:
         raise ValueError("expression is too long")
@@ -136,10 +152,8 @@ def safe_calc(expression: str) -> str:
             raise ValueError("expression is not arithmetic")
         if isinstance(node, ast.Constant) and not isinstance(node.value, (int, float)):
             raise ValueError("only numbers are allowed")
-        if isinstance(node, ast.Pow) and isinstance(node.right, ast.Constant):
-            exponent = node.right.value
-            if isinstance(exponent, (int, float)) and abs(exponent) > 8:
-                raise ValueError("exponent is too large")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            _check_power(node)
     value = eval(compile(tree, "<calculator>", "eval"), {"__builtins__": {}}, {})  # noqa: S307
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
