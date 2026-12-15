@@ -89,13 +89,18 @@ def verify_trace(path: Path, *, expected_head: str | None = None) -> tuple[bool,
     file_path = Path(path)
     if not file_path.is_file():
         return False, "trace file is missing"
-    text = file_path.read_text(encoding="utf-8")
+    try:
+        text = file_path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        return False, "trace file is not valid utf-8"
     if text.strip() == "":
         return False, "trace file is empty"
     if not text.endswith("\n"):
         return False, "trace file does not end with a newline"
     prev = GENESIS
-    lines = text.splitlines()
+    # Split on newlines only. str.splitlines() also splits on characters such as U+0085 and
+    # U+2028, which canonical() writes unescaped inside a payload string.
+    lines = text[:-1].split("\n")
     for index, line in enumerate(lines, start=1):
         if line.strip() == "":
             return False, f"line {index} is blank"
@@ -135,7 +140,7 @@ def verify_trace(path: Path, *, expected_head: str | None = None) -> tuple[bool,
 
 def load_records(path: Path) -> list[dict[str, Any]]:
     records = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in Path(path).read_text(encoding="utf-8").split("\n"):
         if line.strip():
             records.append(json.loads(line))
     return records
